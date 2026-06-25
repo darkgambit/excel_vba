@@ -1,0 +1,284 @@
+Private Sub UserForm_Initialize()
+    Dim ws As Worksheet
+    
+    Set ws = ThisWorkbook.Worksheets("Registration")
+    
+    'Load captions from worksheet cells
+    Me.lblEmpNo.Caption = UiText("G1")
+    Me.lblName.Caption = ws.Range("B1").Value
+    Me.lblDept.Caption = ws.Range("C1").Value
+    Me.lblNationality.Caption = ws.Range("D1").Value
+    Me.lblCompany.Caption = ws.Range("E1").Value
+    
+    'Buttons
+    Me.btnSearch.Caption = UiText("G2")
+    Me.btnSave.Caption = UiText("G3")
+    Me.btnClear.Caption = UiText("G4")
+    Me.btnClose.Caption = UiText("G5")
+    Me.btnEditAll.Caption = UiText("G13")
+    
+    'Fonts
+    Me.lblEmpNo.Font.Name = "Tahoma"
+    Me.lblName.Font.Name = "Tahoma"
+    Me.lblDept.Font.Name = "Tahoma"
+    Me.lblNationality.Font.Name = "Tahoma"
+    Me.lblCompany.Font.Name = "Tahoma"
+    Me.lblMessage.Font.Name = "Tahoma"
+    
+    Me.txtEmpNo.Font.Name = "Tahoma"
+    Me.txtName.Font.Name = "Tahoma"
+    Me.txtDept.Font.Name = "Tahoma"
+    Me.txtNationality.Font.Name = "Tahoma"
+    Me.txtCompany.Font.Name = "Tahoma"
+    
+    Me.btnEditAll.Font.Name = "Tahoma"
+    
+    'Text alignment
+    Me.txtName.TextAlign = fmTextAlignRight
+    Me.txtDept.TextAlign = fmTextAlignRight
+    Me.txtNationality.TextAlign = fmTextAlignRight
+    Me.txtCompany.TextAlign = fmTextAlignRight
+    
+    'Initial state
+    Me.lblMessage.Caption = ""
+    ClearDetailFields
+    LockAllDetailFields True
+    
+    Me.btnEditAll.Enabled = False
+    mFoundRow = 0
+    mEditAllMode = False
+End Sub
+
+
+
+Private Sub btnEditAll_Click()
+    If mFoundRow = 0 Then
+        ShowMessage "Please search for an employee first", RGB(192, 0, 0)
+        Exit Sub
+    End If
+    
+    mEditAllMode = True
+    UnlockAllDetailFields
+    ShowMessage UiText("G14"), RGB(192, 0, 0)
+End Sub
+
+
+Private Sub btnSearch_Click()
+    Dim ws As Worksheet
+    Dim foundCell As Range
+    Dim empNo As String
+    Dim hasMissingInfo As Boolean
+    
+    Set ws = ThisWorkbook.Worksheets("Registration")
+    empNo = Trim(CStr(Me.txtEmpNo.Value))
+    
+    mEditAllMode = False
+    Me.btnEditAll.Enabled = False
+    
+    If empNo = "" Then
+        ShowMessage UiText("G6"), RGB(192, 0, 0)
+        Exit Sub
+    End If
+    
+    Set foundCell = ws.Columns("A").Find(What:=empNo, LookIn:=xlValues, LookAt:=xlWhole, MatchCase:=False)
+    
+    If Not foundCell Is Nothing Then
+        mFoundRow = foundCell.Row
+        
+        Me.txtName.Value = ws.Cells(mFoundRow, "B").Value
+        Me.txtDept.Value = ws.Cells(mFoundRow, "C").Value
+        Me.txtNationality.Value = ws.Cells(mFoundRow, "D").Value
+        Me.txtCompany.Value = ws.Cells(mFoundRow, "E").Value
+        
+        Me.btnEditAll.Enabled = True
+        
+        'Lock fields with data; unlock only blank fields
+        SetFieldState Me.txtName
+        SetFieldState Me.txtDept
+        SetFieldState Me.txtNationality
+        SetFieldState Me.txtCompany
+        
+        'Check missing information
+        hasMissingInfo = False
+        
+        If Trim(CStr(Me.txtName.Value)) = "" Then hasMissingInfo = True
+        If Trim(CStr(Me.txtDept.Value)) = "" Then hasMissingInfo = True
+        If Trim(CStr(Me.txtNationality.Value)) = "" Then hasMissingInfo = True
+        If Trim(CStr(Me.txtCompany.Value)) = "" Then hasMissingInfo = True
+        
+        If hasMissingInfo Then
+            ShowMessage UiText("G7"), RGB(192, 0, 0)
+        Else
+            'Do NOT auto-clear here, so user can click Edit All if needed
+            ShowMessage UiText("G16"), RGB(0, 0, 0)
+        End If
+        
+    Else
+        mFoundRow = 0
+        mEditAllMode = False
+        Me.btnEditAll.Enabled = False
+        
+        ClearDetailFields
+        LockAllDetailFields False
+        
+        ShowMessage UiText("G8"), RGB(192, 0, 0)
+    End If
+End Sub
+
+
+Private Sub btnSave_Click()
+    Dim ws As Worksheet
+    Dim nextRow As Long
+    Dim empNo As String
+    
+    Set ws = ThisWorkbook.Worksheets("Registration")
+    empNo = Trim(CStr(Me.txtEmpNo.Value))
+    
+    If empNo = "" Then
+        ShowMessage UiText("G6"), RGB(192, 0, 0)
+        Exit Sub
+    End If
+    
+    'For new employee, name is required
+    If mFoundRow = 0 Then
+        If Trim(CStr(Me.txtName.Value)) = "" Then
+            ShowMessage UiText("G9"), RGB(192, 0, 0)
+            Exit Sub
+        End If
+    End If
+    
+    'FULL EDIT MODE = overwrite all details
+    If mEditAllMode = True And mFoundRow > 0 Then
+        ws.Cells(mFoundRow, "B").Value = Me.txtName.Value
+        ws.Cells(mFoundRow, "C").Value = Me.txtDept.Value
+        ws.Cells(mFoundRow, "D").Value = Me.txtNationality.Value
+        ws.Cells(mFoundRow, "E").Value = Me.txtCompany.Value
+        
+        ShowMessage UiText("G15"), RGB(0, 0, 0)
+        Me.Repaint
+        PauseSeconds 3
+        ResetFormKeepMessage
+        
+        Me.btnEditAll.Enabled = False
+        mEditAllMode = False
+        Exit Sub
+    End If
+    
+    If mFoundRow > 0 Then
+        'Normal mode = update only missing fields
+        
+        If Trim(CStr(ws.Cells(mFoundRow, "B").Value)) = "" Then
+            ws.Cells(mFoundRow, "B").Value = Me.txtName.Value
+        End If
+        
+        If Trim(CStr(ws.Cells(mFoundRow, "C").Value)) = "" Then
+            ws.Cells(mFoundRow, "C").Value = Me.txtDept.Value
+        End If
+        
+        If Trim(CStr(ws.Cells(mFoundRow, "D").Value)) = "" Then
+            ws.Cells(mFoundRow, "D").Value = Me.txtNationality.Value
+        End If
+        
+        If Trim(CStr(ws.Cells(mFoundRow, "E").Value)) = "" Then
+            ws.Cells(mFoundRow, "E").Value = Me.txtCompany.Value
+        End If
+        
+        ShowMessage UiText("G10"), RGB(0, 0, 0)
+        Me.Repaint
+        PauseSeconds 3
+        ResetFormKeepMessage
+        
+        Me.btnEditAll.Enabled = False
+        
+    Else
+        'Add new employee
+        nextRow = ws.Cells(ws.Rows.Count, "A").End(xlUp).Row + 1
+        
+        ws.Cells(nextRow, "A").NumberFormat = "@"
+        ws.Cells(nextRow, "A").Value = empNo
+        ws.Cells(nextRow, "B").Value = Me.txtName.Value
+        ws.Cells(nextRow, "C").Value = Me.txtDept.Value
+        ws.Cells(nextRow, "D").Value = Me.txtNationality.Value
+        ws.Cells(nextRow, "E").Value = Me.txtCompany.Value
+        
+        mFoundRow = nextRow
+        
+        ShowMessage UiText("G11"), RGB(0, 0, 0)
+        Me.Repaint
+        PauseSeconds 3
+        ResetFormKeepMessage
+        
+        Me.btnEditAll.Enabled = False
+    End If
+End Sub
+
+
+Private Sub btnClear_Click()
+    Me.txtEmpNo.Value = ""
+    ClearDetailFields
+    LockAllDetailFields True
+    Me.lblMessage.Caption = ""
+    
+    Me.btnEditAll.Enabled = False
+    
+    mFoundRow = 0
+    mEditAllMode = False
+    
+    Me.txtEmpNo.SetFocus
+End Sub
+
+
+Private Sub PauseSeconds(ByVal seconds As Double)
+    Dim endTime As Date
+    
+    endTime = DateAdd("s", seconds, Now)
+    
+    Do While Now < endTime
+        DoEvents
+    Loop
+End Sub
+
+Private Sub ResetFormKeepMessage()
+    Me.txtEmpNo.Value = ""
+    Me.txtName.Value = ""
+    Me.txtDept.Value = ""
+    Me.txtNationality.Value = ""
+    Me.txtCompany.Value = ""
+    
+    LockAllDetailFields True
+    mFoundRow = 0
+    mEditAllMode = False
+    
+    Me.txtEmpNo.SetFocus
+End Sub
+
+Private Sub UnlockAllDetailFields()
+    Me.txtName.Locked = False
+    Me.txtDept.Locked = False
+    Me.txtNationality.Locked = False
+    Me.txtCompany.Locked = False
+    
+    Me.txtName.BackColor = vbWhite
+    Me.txtDept.BackColor = vbWhite
+    Me.txtNationality.BackColor = vbWhite
+    Me.txtCompany.BackColor = vbWhite
+End Sub
+
+
+
+
+
+
+
+
+Private Sub UnlockAllDetailFields()
+    Me.txtName.Locked = False
+    Me.txtDept.Locked = False
+    Me.txtNationality.Locked = False
+    Me.txtCompany.Locked = False
+    
+    Me.txtName.BackColor = vbWhite
+    Me.txtDept.BackColor = vbWhite
+    Me.txtNationality.BackColor = vbWhite
+    Me.txtCompany.BackColor = vbWhite
+End Sub
